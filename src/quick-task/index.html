@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务</title>
+    <link rel="stylesheet" href="../shared/styles.css">
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: var(--bg-primary);
+        }
+
+        .quick-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ---- Title Bar ---- */
+        .title-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 42px;
+            padding: 0 6px 10px 6px;
+            -webkit-app-region: drag;
+            flex: 0 0 auto;
+        }
+
+        .title-bar .title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .title-bar .window-controls {
+            display: flex;
+            -webkit-app-region: no-drag;
+        }
+
+        .title-bar .btn-icon {
+            width: 26px;
+            height: 26px;
+            font-size: 13px;
+        }
+
+        /* ---- Form ---- */
+        .quick-form {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            flex: 1;
+            padding: 8px 16px 16px 16px;
+            overflow-y: auto;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 0 0 auto;
+        }
+
+        .form-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+            padding-left: 2px;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+        }
+
+        .input-field::placeholder {
+            color: var(--text-muted);
+        }
+
+        input[type="datetime-local"] {
+            color-scheme: light;
+        }
+
+        [data-theme="dark"] input[type="datetime-local"] {
+            color-scheme: dark;
+        }
+
+        /* Clickable wrapper for the date/time field */
+        .time-field {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .time-field .input-field {
+            cursor: pointer;
+        }
+
+        .time-field::after {
+            content: "📅";
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 15px;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        select {
+            padding: 11px 14px;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        select:focus {
+            border-color: var(--accent);
+        }
+
+        /* ---- Priority segmented control ---- */
+        .priority-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .prio-btn {
+            flex: 1;
+            padding: 11px 0;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .prio-btn[data-prio="A"] { border-color: rgba(229, 72, 77, 0.4); }
+        .prio-btn[data-prio="B"] { border-color: rgba(245, 158, 11, 0.4); }
+        .prio-btn[data-prio="C"] { border-color: rgba(138, 138, 153, 0.4); }
+
+        .prio-btn.selected[data-prio="A"] {
+            background: #E5484D;
+            border-color: #E5484D;
+            color: #fff;
+        }
+
+        .prio-btn.selected[data-prio="B"] {
+            background: #F59E0B;
+            border-color: #F59E0B;
+            color: #fff;
+        }
+
+        .prio-btn.selected[data-prio="C"] {
+            background: #8A8A99;
+            border-color: #8A8A99;
+            color: #fff;
+        }
+
+        /* ---- Buttons ---- */
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+            flex: 0 0 auto;
+        }
+
+        .btn-save {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 11px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        .btn-save:hover:not(:disabled) {
+            background: var(--accent-hover);
+        }
+
+        .btn-save:disabled {
+            background: var(--text-muted);
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 11px 16px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-ghost:hover {
+            background: var(--bg-input);
+        }
+
+        .hint-text {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="quick-container">
+        <!-- Title bar -->
+        <div class="title-bar">
+            <div class="title">
+                <span id="title-text">新建任务</span>
+            </div>
+            <div class="window-controls">
+                <button class="btn-icon" id="close-btn" title="关闭">&#10005;</button>
+            </div>
+        </div>
+
+        <!-- Full form (create / edit) -->
+        <div class="quick-form" id="full-form">
+            <div class="form-group">
+                <label class="form-label">任务名称</label>
+                <input type="text" class="input-field" id="task-name-full" placeholder="输入任务名称（支持 Emoji）..." autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label class="form-label">提醒时间（点击任意位置选择）</label>
+                <div class="time-field" id="time-field">
+                    <input type="datetime-local" class="input-field" id="task-time-full">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">优先级</label>
+                <div class="priority-group" id="priority-group">
+                    <button type="button" class="prio-btn" data-prio="A">A 高</button>
+                    <button type="button" class="prio-btn" data-prio="B">B 中</button>
+                    <button type="button" class="prio-btn" data-prio="C">C 低</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">任务周期</label>
+                <select id="task-cycle-full">
+                    <option value="none">不重复</option>
+                    <option value="daily">每日</option>
+                    <option value="weekly">每周</option>
+                    <option value="monthly">每月</option>
+                </select>
+            </div>
+            <div class="btn-row">
+                <button class="btn-save" id="save-btn-full">保存任务</button>
+                <button class="btn-ghost" id="cancel-btn-full">取消</button>
+            </div>
+            <div class="hint-text">Enter 保存 · Esc 取消</div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'create';
+        let editingTaskId = null;
+        let selectedPriority = 'C';
+
+        // ---- Init mode ----
+        if (window.taskAPI) {
+            window.taskAPI.onInitMode((data) => {
+                currentMode = data.mode || 'create';
+                const task = data.task || null;
+
+                if (currentMode === 'edit' && task) {
+                    document.getElementById('title-text').textContent = '编辑任务';
+                    editingTaskId = task.id;
+                    prefillForm(task);
+                } else {
+                    document.getElementById('title-text').textContent = '新建任务';
+                    editingTaskId = null;
+                    selectedPriority = 'C';
+                }
+
+                setTimeout(focusInput, 100);
+
+                // Apply theme
+                window.taskAPI.getSettings().then(s => {
+                    document.documentElement.setAttribute('data-theme', s.appTheme || 'light');
+                });
+            });
+        }
+
+        function prefillForm(task) {
+            document.getElementById('task-name-full').value = task.name || '';
+            document.getElementById('task-time-full').value = isoToLocalInput(task.remindTime);
+            document.getElementById('task-cycle-full').value = task.cycle || 'none';
+            setPriority(task.priority || 'C');
+        }
+
+        function isoToLocalInput(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            if (isNaN(d.getTime())) return '';
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function setPriority(p) {
+            selectedPriority = (p && ['A', 'B', 'C'].includes(p.toUpperCase())) ? p.toUpperCase() : 'C';
+            document.querySelectorAll('.prio-btn').forEach(b => {
+                b.classList.toggle('selected', b.dataset.prio === selectedPriority);
+            });
+        }
+
+        // Priority button events
+        document.querySelectorAll('.prio-btn').forEach(btn => {
+            btn.addEventListener('click', () => setPriority(btn.dataset.prio));
+        });
+
+        function focusInput() {
+            document.getElementById('task-name-full').focus();
+        }
+
+        // ---- Clicking the time field opens the native picker ----
+        const timeField = document.getElementById('time-field');
+        const timeInput = document.getElementById('task-time-full');
+        timeField.addEventListener('click', (e) => {
+            if (e.target === timeField || e.target === timeInput) {
+                try { timeInput.showPicker(); } catch (err) { /* older engines open natively */ }
+            }
+        });
+
+        // ---- Selecting a date resets hour & minute to 00:00 ----
+        let prevTimeVal = '';
+        timeInput.addEventListener('change', () => {
+            const v = timeInput.value;
+            if (v) {
+                const newDate = v.split('T')[0];
+                const prevDate = prevTimeVal ? prevTimeVal.split('T')[0] : '';
+                if (newDate !== prevDate) {
+                    // Date was picked/changed → default time to 00:00
+                    timeInput.value = newDate + 'T00:00';
+                }
+            }
+            prevTimeVal = timeInput.value;
+        });
+
+        // ---- Save task (then close directly) ----
+        async function saveTask() {
+            const name = document.getElementById('task-name-full').value.trim();
+            let timeVal = document.getElementById('task-time-full').value;
+
+            // Default reminder: one hour after creation, snapped to the hour (整点)
+            if (!timeVal && !(currentMode === 'edit' && editingTaskId)) {
+                const d = new Date();
+                d.setHours(d.getHours() + 1, 0, 0, 0);
+                const pad = n => String(n).padStart(2, '0');
+                timeVal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+            }
+
+            const remindTime = timeVal ? new Date(timeVal).toISOString() : null;
+            const cycle = document.getElementById('task-cycle-full').value;
+            const priority = selectedPriority;
+
+            if (!name) return;
+
+            if (currentMode === 'edit' && editingTaskId) {
+                await window.taskAPI.updateTask(editingTaskId, {
+                    name: name,
+                    remindTime: remindTime,
+                    cycle: cycle,
+                    priority: priority
+                });
+            } else {
+                await window.taskAPI.createTask({
+                    name: name,
+                    remindTime: remindTime,
+                    cycle: cycle,
+                    priority: priority
+                });
+            }
+
+            // Save and close directly (no "completed" feedback)
+            if (window.taskAPI) window.taskAPI.taskSaved();
+        }
+
+        // ---- Event bindings ----
+        document.getElementById('save-btn-full').addEventListener('click', saveTask);
+        document.getElementById('cancel-btn-full').addEventListener('click', () => {
+            if (window.taskAPI) window.taskAPI.closeWindow();
+        });
+        document.getElementById('close-btn').addEventListener('click', () => {
+            if (window.taskAPI) window.taskAPI.closeWindow();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.target && e.target.id === 'task-time-full') return; // let date picker handle Enter
+                e.preventDefault();
+                saveTask();
+            } else if (e.key === 'Escape') {
+                if (window.taskAPI) window.taskAPI.closeWindow();
+            }
+        });
+
+        function updateSaveButton() {
+            const name = document.getElementById('task-name-full').value.trim();
+            document.getElementById('save-btn-full').disabled = !name;
+        }
+
+        document.getElementById('task-name-full').addEventListener('input', updateSaveButton);
+        updateSaveButton();
+    </script>
+</body>
+
+</html>

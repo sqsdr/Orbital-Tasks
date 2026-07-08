@@ -1,0 +1,41 @@
+{
+  "name": "orbital-tasks",
+  "version": "1.0.0",
+  "description": "Lightweight desktop task reminder tool",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "pack": "electron-builder --dir"
+  },
+  "author": "Orbital Tasks",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0",
+    "uuid": "^9.0.1"
+  },
+  "build": {
+    "appId": "com.orbitaltasks.app",
+    "productName": "Orbital Tasks",
+    "win": {
+      "target": "nsis",
+      "icon": "logo.png",
+      "sign": null
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "logo.png",
+      "src/**/*",
+      "node_modules/**/*"
+    ]
+  }
+}

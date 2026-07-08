@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Floating Ball</title>
+    <style>
+        /* Theme Variables */
+        :root {
+            --theme-body-light: #EBE3D3;
+            --theme-body-mid: #D0BB95;
+            --theme-body-dark: #9C8865;
+            --theme-ears: #9C8865;
+            --theme-antenna-stroke: #9C8865;
+            --theme-antenna-fill: #D0BB95;
+            --theme-eye: #86EFAC;
+
+            /* Status glow colors */
+            --glow-pending: rgba(100, 180, 255, 0.6);
+            --glow-overdue: rgba(255, 100, 100, 0.6);
+            --glow-none: transparent;
+        }
+
+        [data-theme="sakura"] {
+            --theme-body-light: #FFE4E8;
+            --theme-body-mid: #FFC0CB;
+            --theme-body-dark: #FFB6C1;
+            --theme-ears: #FFB6C1;
+            --theme-antenna-stroke: #FFB6C1;
+            --theme-antenna-fill: #FFC0CB;
+        }
+
+        [data-theme="dark"] {
+            --theme-body-light: #3A3A4E;
+            --theme-body-mid: #2A2A3E;
+            --theme-body-dark: #1A1A2E;
+            --theme-ears: #4A4A5E;
+            --theme-antenna-stroke: #4A4A5E;
+            --theme-antenna-fill: #3A3A4E;
+            --theme-eye: #86EFAC;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+            -webkit-app-region: no-drag;
+        }
+
+        /* ---- Animations ---- */
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+
+        @keyframes bobble {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+
+        @keyframes blink {
+            0%, 96%, 100% { transform: scaleY(1); }
+            98% { transform: scaleY(0.1); }
+        }
+
+        /* Pending: blue glow + satellite orbit */
+        @keyframes orbit {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.15); }
+        }
+
+        /* Overdue: red pulsing glow */
+        @keyframes pulse-red {
+            0%, 100% { opacity: 0.2; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.2); }
+        }
+
+        /* Breathing animation on save */
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+
+        /* ---- Layout ---- */
+
+        #main-wrapper {
+            display: flex;
+            align-items: flex-start;
+            width: 100%;
+            height: 100%;
+        }
+
+        #robot-container {
+            flex: 0 0 auto;
+            width: var(--ball-size, 120px);
+            height: var(--ball-size, 120px);
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            transition: transform 0.1s;
+            position: relative;
+        }
+
+        #robot-container:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        #robot-container.floating .robot-body {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        #robot-container.breathing {
+            animation: breathe 0.6s ease-out;
+        }
+
+        /* Status glow ring */
+        #status-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        #status-glow.has-pending {
+            background: radial-gradient(circle, var(--glow-pending) 0%, transparent 70%);
+            animation: pulse-glow 2.5s ease-in-out infinite;
+        }
+
+        #status-glow.has-overdue {
+            background: radial-gradient(circle, var(--glow-overdue) 0%, transparent 70%);
+            animation: pulse-red 1.5s ease-in-out infinite;
+        }
+
+        /* Satellite orbit (for pending state) */
+        #satellite-orbit {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 110%;
+            height: 110%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #satellite-orbit.active {
+            opacity: 1;
+            animation: orbit 4s linear infinite;
+        }
+
+        #satellite-orbit .satellite {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #64B4FF;
+            box-shadow: 0 0 6px rgba(100, 180, 255, 0.8);
+            transform: translateX(-50%);
+        }
+
+        .robot-body {
+            position: relative;
+            z-index: 1;
+        }
+
+        .antenna-group {
+            transform-origin: 100px 35px;
+            animation: bobble 2s ease-in-out infinite;
+        }
+
+        .robot-eyes {
+            transform-origin: center;
+            animation: blink 4s infinite;
+        }
+
+        #robot-container.clicked {
+            transform: scale(0.9);
+        }
+
+        #robot-container.rotated {
+            transform: rotate(-45deg);
+            transition: transform 0.3s ease-out;
+        }
+
+        /* Mouth animation */
+        .mouth-normal { opacity: 1; transition: opacity 0.2s; }
+        .mouth-smile { opacity: 0; transition: opacity 0.2s; }
+        #robot-container.smiling .mouth-normal { opacity: 0; }
+        #robot-container.smiling .mouth-smile { opacity: 1; }
+
+        /* ---- Task List Panel ---- */
+
+        #task-preview {
+            flex: 1;
+            margin-left: 20px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 14px;
+            padding: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+            opacity: 0;
+            transform: translateX(-20px);
+            transition: all 0.3s ease-out;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            height: 540px;
+            width: 300px;
+        }
+
+        [data-theme="dark"] #task-preview {
+            background: rgba(40, 40, 55, 0.85);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        #main-wrapper.expanded #task-preview {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: all;
+        }
+
+        .preview-header {
+            font-size: 15px;
+            font-weight: bold;
+            color: #4A4238;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #D0BB95;
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        [data-theme="dark"] .preview-header {
+            color: #E0E0E8;
+            border-color: #5A5A6E;
+        }
+
+        /* ---- Filter bar ---- */
+        .filter-bar {
+            margin-bottom: 8px;
+            flex: 0 0 auto;
+        }
+
+        .filter-select {
+            width: 100%;
+            padding: 7px 10px;
+            border: 1px solid rgba(208, 187, 149, 0.45);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.6);
+            color: #4A4238;
+            font-size: 12px;
+            font-family: inherit;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .filter-select:focus {
+            border-color: #9C8865;
+        }
+
+        [data-theme="dark"] .filter-select {
+            background: rgba(255, 255, 255, 0.06);
+            color: #D0BB95;
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .preview-count {
+            font-size: 12px;
+            color: #9C8865;
+            background: rgba(208, 187, 149, 0.2);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .preview-items {
+            flex: 1;
+            overflow-y: auto;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .preview-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #2D2822;
+            padding: 7px 8px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(208, 187, 149, 0.25);
+            transition: background 0.2s;
+        }
+
+        .preview-item:hover {
+            background: rgba(208, 187, 149, 0.18);
+        }
+
+        [data-theme="dark"] .preview-item {
+            color: #C0C0CC;
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .preview-item.overdue {
+            border-color: rgba(229, 72, 77, 0.4);
+        }
+
+        .preview-item.overdue .task-name {
+            color: #E5484D;
+            font-weight: 500;
+        }
+
+        .preview-item.completed {
+            opacity: 0.55;
+        }
+
+        .preview-item.completed .task-name {
+            text-decoration: line-through;
+        }
+
+        /* Completion checkbox */
+        .task-check {
+            flex: 0 0 auto;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid #9C8865;
+            background: transparent;
+            color: #fff;
+            font-size: 11px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            transition: all 0.15s;
+        }
+
+        .task-check.checked {
+            background: var(--success, #30A46C);
+            border-color: var(--success, #30A46C);
+        }
+
+        [data-theme="dark"] .task-check { border-color: #D0BB95; }
+
+        /* Priority badge */
+        .priority-badge {
+            flex: 0 0 auto;
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: inherit;
+        }
+
+        .priority-badge.p-A { background: #E5484D; }
+        .priority-badge.p-B { background: #F59E0B; }
+        .priority-badge.p-C { background: #8A8A99; }
+
+        /* Task body */
+        .task-body {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .task-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            line-height: 1.3;
+        }
+
+        .task-time {
+            font-size: 11px;
+            color: #999;
+            margin-top: 1px;
+        }
+
+        /* Edit button */
+        .task-edit {
+            flex: 0 0 auto;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: none;
+            background: rgba(208, 187, 149, 0.25);
+            color: #9C8865;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+
+        .task-edit:hover {
+            background: #9C8865;
+            color: #fff;
+        }
+
+        [data-theme="dark"] .task-edit {
+            color: #D0BB95;
+            background: rgba(208, 187, 149, 0.15);
+        }
+
+        .preview-empty {
+            text-align: center;
+            color: #aaa;
+            font-size: 13px;
+            padding: 30px 0;
+        }
+
+        .preview-footer {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(208, 187, 149, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .add-btn {
+            font-size: 20px;
+            color: #9C8865;
+            cursor: pointer;
+            text-align: center;
+            line-height: 1;
+            width: 100%;
+            padding: 4px 0;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+
+        .add-btn:hover { background: rgba(208, 187, 149, 0.2); }
+
+        /* Scrollbar */
+        .preview-items::-webkit-scrollbar { width: 4px; }
+        .preview-items::-webkit-scrollbar-thumb { background: #D0BB95; border-radius: 2px; }
+        .preview-items::-webkit-scrollbar-track { background: transparent; }
+    </style>
+</head>
+
+<body>
+    <div id="main-wrapper">
+        <div id="robot-container" class="floating">
+            <!-- Status glow ring -->
+            <div id="status-glow"></div>
+
+            <!-- Satellite orbit -->
+            <div id="satellite-orbit">
+                <div class="satellite"></div>
+            </div>
+
+            <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"
+                preserveAspectRatio="xMidYMid meet">
+                <defs>
+                    <radialGradient id="bodyGradient" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse"
+                        gradientTransform="translate(70 70) rotate(51.3402) scale(166.433)">
+                        <stop stop-color="var(--theme-body-light)" />
+                        <stop offset="0.46" stop-color="var(--theme-body-mid)" />
+                        <stop offset="1" stop-color="var(--theme-body-dark)" />
+                    </radialGradient>
+                    <linearGradient id="faceGradient" x1="100" y1="65" x2="100" y2="135" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#4A4238" />
+                        <stop offset="1" stop-color="#2D2822" />
+                    </linearGradient>
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="1.5" result="coloredBlur" />
+                        <feMerge>
+                            <feMergeNode in="coloredBlur" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+                </defs>
+
+                <g class="robot-body">
+                    <g class="antenna-group">
+                        <line x1="100" y1="40" x2="100" y2="20" stroke="var(--theme-antenna-stroke)" stroke-width="4" stroke-linecap="round" />
+                        <circle cx="100" cy="18" r="6" fill="var(--theme-antenna-fill)" stroke="var(--theme-antenna-stroke)" stroke-width="2" />
+                        <circle cx="100" cy="18" r="2" fill="var(--theme-eye)">
+                            <animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite" />
+                        </circle>
+                    </g>
+
+                    <circle cx="25" cy="100" r="15" fill="var(--theme-ears)" />
+                    <circle cx="175" cy="100" r="15" fill="var(--theme-ears)" />
+                    <circle cx="100" cy="100" r="80" fill="url(#bodyGradient)" />
+                    <ellipse cx="100" cy="100" rx="75" ry="75" fill="white" fill-opacity="0.05" />
+                    <path d="M60 50 Q100 30 140 50" stroke="white" stroke-width="3" stroke-linecap="round" stroke-opacity="0.3" fill="none" />
+
+                    <rect x="50" y="75" width="100" height="60" rx="25" fill="url(#faceGradient)" stroke="var(--theme-body-dark)" stroke-width="2" />
+
+                    <g class="robot-eyes">
+                        <circle cx="80" cy="105" r="8" fill="var(--theme-eye)" filter="url(#glow)" />
+                        <circle cx="120" cy="105" r="8" fill="var(--theme-eye)" filter="url(#glow)" />
+                        <circle cx="83" cy="102" r="2.5" fill="white" />
+                        <circle cx="123" cy="102" r="2.5" fill="white" />
+                    </g>
+
+                    <ellipse cx="65" cy="115" rx="5" ry="3" fill="#FF8ba7" fill-opacity="0.6" />
+                    <ellipse cx="135" cy="115" rx="5" ry="3" fill="#FF8ba7" fill-opacity="0.6" />
+
+                    <g class="mouth-group">
+                        <path class="mouth-normal" d="M95 112 Q100 115 105 112" stroke="#86EFAC" stroke-width="2" stroke-linecap="round" stroke-opacity="0.5" fill="none" />
+                        <path class="mouth-smile" d="M85 110 Q100 125 115 110" stroke="#86EFAC" stroke-width="3" stroke-linecap="round" stroke-opacity="0.8" fill="none" />
+                    </g>
+                </g>
+            </svg>
+        </div>
+
+        <!-- Task List Panel -->
+        <div id="task-preview">
+            <div class="preview-header">
+                <span>日常任务</span>
+                <span class="preview-count" id="preview-count">0</span>
+            </div>
+            <div class="filter-bar">
+                <select class="filter-select" id="filter-select">
+                    <option value="today" selected>今日任务</option>
+                    <option value="all">全部</option>
+                    <option value="pending">待办</option>
+                    <option value="completed">已完成</option>
+                </select>
+            </div>
+            <ul class="preview-items" id="preview-items"></ul>
+            <div class="preview-footer">
+                <div class="add-btn" id="add-task-btn" title="新建任务">+ 新建任务</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const robot = document.getElementById('robot-container');
+        const statusGlow = document.getElementById('status-glow');
+        const satelliteOrbit = document.getElementById('satellite-orbit');
+        const wrapper = document.getElementById('main-wrapper');
+        const robotContainer = document.getElementById('robot-container');
+        let isDragging = false;
+        let hasMoved = false;
+        let dragOffsetX, dragOffsetY;
+        let startScreenX, startScreenY;
+        let isExpanded = false;
+        let expandTimeout = null;
+        let shrinkTimeout = null;
+
+        // ---- Settings initialization ----
+        if (window.taskAPI) {
+            window.taskAPI.getSettings().then(settings => {
+                const size = settings.floatingBallSize || 120;
+                robot.style.setProperty('--ball-size', `${size}px`);
+                document.documentElement.setAttribute('data-theme', settings.floatingBallTheme || 'classic');
+            });
+
+            window.taskAPI.onSettingsUpdated((s) => {
+                if (s.floatingBallSize) robot.style.setProperty('--ball-size', `${s.floatingBallSize}px`);
+                if (s.floatingBallTheme) document.documentElement.setAttribute('data-theme', s.floatingBallTheme);
+            });
+
+            // Task status updates from main process
+            window.taskAPI.onTaskStatusUpdate((data) => {
+                updateStatusIndicator(data);
+                loadTaskPreview();
+            });
+
+            window.taskAPI.onTasksUpdated(() => {
+                loadTaskPreview();
+            });
+        }
+
+        // ---- Status indicator ----
+        function updateStatusIndicator({ pending, overdue, total }) {
+            statusGlow.classList.remove('has-pending', 'has-overdue');
+            satelliteOrbit.classList.remove('active');
+
+            if (overdue > 0) {
+                statusGlow.classList.add('has-overdue');
+            } else if (pending > 0) {
+                statusGlow.classList.add('has-pending');
+                satelliteOrbit.classList.add('active');
+            }
+        }
+
+        // ---- Task list (sorted by priority from main process) ----
+        let currentFilter = 'today';
+
+        function applyFilter(tasks) {
+            const now = new Date();
+            switch (currentFilter) {
+                case 'pending':
+                    return tasks.filter(t => t.status !== 'completed');
+                case 'completed':
+                    return tasks.filter(t => t.status === 'completed');
+                case 'today':
+                    return tasks.filter(t => t.remindTime && new Date(t.remindTime).toDateString() === now.toDateString());
+                case 'all':
+                default:
+                    return tasks;
+            }
+        }
+
+        async function loadTaskPreview() {
+            if (!window.taskAPI) return;
+            const allTasks = await window.taskAPI.getTasks();
+            const tasks = applyFilter(allTasks);
+            const list = document.getElementById('preview-items');
+            const countEl = document.getElementById('preview-count');
+            countEl.textContent = tasks.length;
+
+            if (tasks.length === 0) {
+                list.innerHTML = '<li class="preview-empty">暂无任务，点击 + 新建</li>';
+                return;
+            }
+
+            list.innerHTML = tasks.map(t => {
+                const timeStr = t.remindTime ? formatTime(t.remindTime) : '';
+                const cls = [
+                    t.status === 'overdue' ? 'overdue' : '',
+                    t.status === 'completed' ? 'completed' : ''
+                ].filter(Boolean).join(' ');
+                const checked = t.status === 'completed' ? 'checked' : '';
+                const checkMark = t.status === 'completed' ? '✓' : '';
+                return `<li class="preview-item ${cls}" data-id="${t.id}">
+                    <button class="task-check ${checked}" data-id="${t.id}" data-act="toggle" title="标记完成">${checkMark}</button>
+                    <span class="priority-badge p-${t.priority || 'C'}">${t.priority || 'C'}</span>
+                    <div class="task-body">
+                        <span class="task-name">${escapeHtml(t.name)}</span>
+                        ${timeStr ? `<span class="task-time">${timeStr}</span>` : ''}
+                    </div>
+                    <button class="task-edit" data-id="${t.id}" data-act="edit" title="编辑任务">✎</button>
+                </li>`;
+            }).join('');
+
+            // Bind events
+            list.querySelectorAll('.task-check').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    await window.taskAPI.toggleTask(btn.dataset.id);
+                    loadTaskPreview();
+                });
+                btn.addEventListener('mousedown', (e) => e.stopPropagation());
+            });
+
+            list.querySelectorAll('.task-edit').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (window.taskAPI) window.taskAPI.openEditTask(btn.dataset.id);
+                });
+                btn.addEventListener('mousedown', (e) => e.stopPropagation());
+            });
+        }
+
+        function formatTime(isoStr) {
+            const d = new Date(isoStr);
+            const now = new Date();
+            const isToday = d.toDateString() === now.toDateString();
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            if (isToday) return `今天 ${hh}:${mm}`;
+            const isTomorrow = new Date(now.getTime() + 86400000).toDateString() === d.toDateString();
+            if (isTomorrow) return `明天 ${hh}:${mm}`;
+            return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ---- Drag logic ----
+        const getScreenCoords = (e) => {
+            if (e.type.startsWith('touch')) {
+                const t = e.touches[0] || e.changedTouches[0];
+                return { x: t ? t.screenX : 0, y: t ? t.screenY : 0 };
+            }
+            return { x: e.screenX, y: e.screenY };
+        };
+
+        const getClientCoords = (e) => {
+            if (e.type.startsWith('touch')) {
+                const t = e.touches[0] || e.changedTouches[0];
+                return { x: t ? t.clientX : 0, y: t ? t.clientY : 0 };
+            }
+            return { x: e.clientX, y: e.clientY };
+        };
+
+        const onMouseDown = (e) => {
+            isDragging = true;
+            hasMoved = false;
+            robot.classList.remove('floating');
+            const sc = getScreenCoords(e);
+            startScreenX = sc.x;
+            startScreenY = sc.y;
+            const cc = getClientCoords(e);
+            dragOffsetX = cc.x;
+            dragOffsetY = cc.y;
+            if (e.type === 'mousedown') e.preventDefault();
+        };
+
+        const onMouseMove = (e) => {
+            if (!isDragging) return;
+            const sc = getScreenCoords(e);
+            const dist = Math.hypot(sc.x - startScreenX, sc.y - startScreenY);
+            if (dist > 5) hasMoved = true;
+            const newX = Math.round(sc.x - dragOffsetX);
+            const newY = Math.round(sc.y - dragOffsetY);
+            if (window.taskAPI) window.taskAPI.moveFloatingBall(newX, newY);
+        };
+
+        const onMouseUp = (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+            robot.classList.add('floating');
+            if (!hasMoved) {
+                if (e.button === 0 || e.type === 'touchend') {
+                    robot.classList.add('clicked');
+                    setTimeout(() => robot.classList.remove('clicked'), 100);
+                }
+            }
+        };
+
+        // Double-click to create task
+        robot.addEventListener('dblclick', (e) => {
+            e.preventDefault();
+            playBreatheAnimation();
+            if (window.taskAPI) window.taskAPI.openCreateTask();
+        });
+
+        // Right-click to open settings
+        robot.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (window.taskAPI) window.taskAPI.openSettings();
+        });
+
+        function playBreatheAnimation() {
+            robot.classList.add('breathing');
+            setTimeout(() => robot.classList.remove('breathing'), 600);
+        }
+
+        // Bind drag events
+        robot.addEventListener('mousedown', onMouseDown);
+        robot.addEventListener('touchstart', onMouseDown, { passive: false });
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('touchmove', onMouseMove, { passive: false });
+        window.addEventListener('mouseup', onMouseUp);
+        window.addEventListener('touchend', onMouseUp);
+
+        // ---- Add task button ----
+        document.getElementById('add-task-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            playBreatheAnimation();
+            if (window.taskAPI) window.taskAPI.openCreateTask();
+        });
+
+        document.getElementById('add-task-btn').addEventListener('mousedown', (e) => e.stopPropagation());
+
+        // ---- Filter select ----
+        const filterSelect = document.getElementById('filter-select');
+        if (filterSelect) {
+            filterSelect.addEventListener('change', (e) => {
+                currentFilter = e.target.value;
+                loadTaskPreview();
+            });
+            filterSelect.addEventListener('mousedown', (e) => e.stopPropagation());
+        }
+
+        // ---- Hover expand/collapse ----
+        wrapper.addEventListener('mouseenter', () => {
+            if (isDragging) return;
+            if (shrinkTimeout) { clearTimeout(shrinkTimeout); shrinkTimeout = null; }
+            if (!isExpanded) {
+                expandTimeout = setTimeout(() => {
+                    if (window.taskAPI) {
+                        isExpanded = true;
+                        wrapper.classList.add('expanded');
+                        robotContainer.classList.add('rotated');
+                        robotContainer.classList.add('smiling');
+                        window.taskAPI.expandFloatingBall();
+                        loadTaskPreview();
+                    }
+                    expandTimeout = null;
+                }, 600);
+            }
+        });
+
+        wrapper.addEventListener('mouseleave', () => {
+            if (expandTimeout) { clearTimeout(expandTimeout); expandTimeout = null; }
+            if (isExpanded) {
+                shrinkTimeout = setTimeout(() => {
+                    if (window.taskAPI) {
+                        isExpanded = false;
+                        wrapper.classList.remove('expanded');
+                        robotContainer.classList.remove('rotated');
+                        robotContainer.classList.remove('smiling');
+                        window.taskAPI.shrinkFloatingBall();
+                    }
+                    shrinkTimeout = null;
+                }, 300);
+            }
+        });
+
+        // Prevent drag when interacting with preview items
+        document.getElementById('task-preview').addEventListener('mousedown', (e) => e.stopPropagation());
+
+        // Initial load
+        loadTaskPreview();
+    </script>
+</body>
+
+</html>

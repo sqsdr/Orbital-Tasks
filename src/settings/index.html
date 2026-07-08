@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置 - Orbital Tasks</title>
+    <link rel="stylesheet" href="../shared/styles.css">
+    <style>
+        body {
+            height: 100vh;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ---- Title Bar ---- */
+        .title-bar {
+            -webkit-app-region: drag;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        /* ---- Content ---- */
+        .settings-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .setting-group {
+            background: var(--bg-glass);
+            backdrop-filter: blur(var(--blur));
+            -webkit-backdrop-filter: blur(var(--blur));
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .setting-group h3 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .field:last-child {
+            margin-bottom: 0;
+        }
+
+        .field-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .field-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Data path row */
+        .path-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .path-row .input-field {
+            flex: 1;
+        }
+
+        .btn-browse {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+
+        .btn-browse:hover {
+            background: var(--accent-hover);
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            color: var(--info);
+            font-size: 11px;
+            cursor: pointer;
+            padding: 0;
+            text-align: left;
+            align-self: flex-start;
+        }
+
+        .link-btn:hover {
+            text-decoration: underline;
+        }
+
+        /* Range slider */
+        .range-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .size-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            min-width: 46px;
+            text-align: right;
+        }
+
+        /* Toggle switch */
+        .switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: var(--border-subtle);
+            border-radius: 24px;
+            transition: 0.25s;
+        }
+
+        .slider:before {
+            content: "";
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: 0.25s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .switch input:checked + .slider {
+            background: var(--accent);
+        }
+
+        .switch input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        /* Shortcut input */
+        .shortcut-input {
+            font-family: "SF Mono", "Cascadia Code", Consolas, monospace;
+            letter-spacing: 0.5px;
+        }
+
+        /* Footer */
+        .settings-footer {
+            padding: 14px 18px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn-save {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 10px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-save:hover {
+            background: var(--accent-hover);
+        }
+
+        .save-toast {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%) translateY(10px);
+            background: var(--success);
+            color: #fff;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 13px;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s;
+            box-shadow: var(--shadow-md);
+        }
+
+        .save-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="title-bar">
+        <div class="title" style="padding:14px 18px;">
+            <span style="font-size:18px;">⚙</span>
+            <span>设置</span>
+        </div>
+    </div>
+
+    <div class="settings-body">
+        <!-- Data storage path -->
+        <div class="setting-group">
+            <h3>📁 数据存储路径</h3>
+            <div class="field">
+                <label class="field-label">任务数据保存位置</label>
+                <div class="path-row">
+                    <input type="text" class="input-field" id="data-path" placeholder="留空则使用默认路径">
+                    <button class="btn-browse" id="browse-btn">浏览</button>
+                </div>
+                <span class="field-hint">修改后将把现有数据迁移到新位置，立即生效。</span>
+                <button class="link-btn" id="reset-path">恢复默认路径</button>
+            </div>
+        </div>
+
+        <!-- Floating ball size -->
+        <div class="setting-group">
+            <h3>🔮 悬浮球大小</h3>
+            <div class="field">
+                <label class="field-label">尺寸</label>
+                <div class="range-row">
+                    <input type="range" id="ball-size" min="80" max="220" step="5" value="120">
+                    <span class="size-value" id="size-value">120 px</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Auto launch -->
+        <div class="setting-group">
+            <h3>🚀 开机自启</h3>
+            <div class="switch-row">
+                <div>
+                    <div class="field-label">登录系统后自动启动</div>
+                    <span class="field-hint">需要应用已安装到系统中</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="auto-launch">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Shortcuts -->
+        <div class="setting-group">
+            <h3>⌨ 快捷键</h3>
+            <div class="field">
+                <label class="field-label">创建任务</label>
+                <input type="text" class="input-field shortcut-input" id="shortcut-create" placeholder="Ctrl+Shift+T">
+                <span class="field-hint">格式示例：Ctrl+Shift+T / Alt+T / Command+Shift+T</span>
+            </div>
+            <div class="field">
+                <label class="field-label">隐藏 / 显示悬浮球</label>
+                <input type="text" class="input-field shortcut-input" id="shortcut-hide" placeholder="Ctrl+Shift+H">
+                <span class="field-hint">切换悬浮球的显示与隐藏</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="save-toast" id="save-toast">设置已保存</div>
+
+    <div class="settings-footer">
+        <button class="btn btn-ghost" id="close-btn">关闭</button>
+        <button class="btn-save" id="save-btn">保存设置</button>
+    </div>
+
+    <script>
+        const fields = {
+            dataPath: document.getElementById('data-path'),
+            ballSize: document.getElementById('ball-size'),
+            sizeValue: document.getElementById('size-value'),
+            autoLaunch: document.getElementById('auto-launch'),
+            shortcutCreate: document.getElementById('shortcut-create'),
+            shortcutHide: document.getElementById('shortcut-hide')
+        };
+
+        // ---- Load settings ----
+        if (window.taskAPI) {
+            window.taskAPI.getSettings().then(s => fillForm(s));
+
+            window.taskAPI.onSettingsUpdated((s) => {
+                if (s && s.floatingBallSize) updateSizeLabel(s.floatingBallSize);
+            });
+        }
+
+        function fillForm(s) {
+            fields.dataPath.value = s.dataPath || '';
+            fields.ballSize.value = s.floatingBallSize || 120;
+            updateSizeLabel(s.floatingBallSize || 120);
+            fields.autoLaunch.checked = !!s.autoLaunch;
+            fields.shortcutCreate.value = s.globalShortcut || 'Ctrl+Shift+T';
+            fields.shortcutHide.value = s.hideShortcut || 'Ctrl+Shift+H';
+        }
+
+        function updateSizeLabel(v) {
+            fields.sizeValue.textContent = `${v} px`;
+        }
+
+        // ---- Live size label ----
+        fields.ballSize.addEventListener('input', () => {
+            updateSizeLabel(fields.ballSize.value);
+        });
+
+        // ---- Browse ----
+        document.getElementById('browse-btn').addEventListener('click', async () => {
+            if (!window.taskAPI) return;
+            const dir = await window.taskAPI.selectDirectory();
+            if (dir) fields.dataPath.value = dir;
+        });
+
+        // ---- Reset path ----
+        document.getElementById('reset-path').addEventListener('click', () => {
+            fields.dataPath.value = '';
+        });
+
+        // ---- Close ----
+        document.getElementById('close-btn').addEventListener('click', () => {
+            if (window.taskAPI) window.taskAPI.closeWindow();
+        });
+
+        // ---- Save ----
+        document.getElementById('save-btn').addEventListener('click', async () => {
+            if (!window.taskAPI) return;
+
+            const updates = {
+                dataPath: fields.dataPath.value.trim(),
+                floatingBallSize: parseInt(fields.ballSize.value, 10) || 120,
+                autoLaunch: fields.autoLaunch.checked,
+                globalShortcut: fields.shortcutCreate.value.trim() || 'Ctrl+Shift+T',
+                hideShortcut: fields.shortcutHide.value.trim() || 'Ctrl+Shift+H'
+            };
+
+            await window.taskAPI.saveSettings(updates);
+            showToast();
+        });
+
+        function showToast() {
+            const toast = document.getElementById('save-toast');
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 1600);
+        }
+
+        // Esc to close
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (window.taskAPI) window.taskAPI.closeWindow();
+            }
+        });
+    </script>
+</body>
+
+</html>
