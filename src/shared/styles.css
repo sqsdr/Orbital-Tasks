@@ -161,6 +161,7 @@ body {
     height: 32px;
     padding: 0;
     justify-content: center;
+    border: none;
     border-radius: 50%;
     background: transparent;
     color: var(--text-muted);

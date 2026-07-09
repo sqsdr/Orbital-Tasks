@@ -226,7 +226,7 @@ function openQuickTaskWindow(mode, task) {
     const { width: screenWidth, height: screenHeight } = screen.getPrimaryDisplay().workAreaSize;
     const isCreate = mode === 'create';
     const winWidth = 440;
-    const winHeight = isCreate ? 440 : 620;
+    const winHeight = 460;
 
     const win = new BrowserWindow({
         width: winWidth,
@@ -514,9 +514,14 @@ ipcMain.on('toggle-maximize', (e) => {
 });
 
 ipcMain.on('move-floating-ball', (e, data) => {
-    if (floatingBallWindow && data && typeof data.x === 'number' && typeof data.y === 'number') {
-        floatingBallWindow.setPosition(Math.round(data.x), Math.round(data.y));
-    }
+    if (!floatingBallWindow || !data || typeof data.x !== 'number' || typeof data.y !== 'number') return;
+    // Use setBounds with an explicit size (not setPosition) so the window
+    // dimensions never drift/grow while dragging. On transparent frameless
+    // windows, repeated setPosition(x,y) calls accumulate ~1px per call and
+    // the panel slowly widens during a drag. Pinning width/height to the
+    // configured ball size keeps it stable.
+    const size = storage.getSettings().floatingBallSize || 120;
+    floatingBallWindow.setBounds({ x: Math.round(data.x), y: Math.round(data.y), width: size, height: size });
 });
 
 ipcMain.on('task-saved', () => {

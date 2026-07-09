@@ -22,11 +22,12 @@
 
         /* ---- Title Bar ---- */
         .title-bar {
+            position: relative;
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            height: 42px;
-            padding: 0 6px 10px 6px;
+            justify-content: center;
+            height: 48px;
+            padding: 8px 6px 10px 6px;
             -webkit-app-region: drag;
             flex: 0 0 auto;
         }
@@ -34,13 +35,17 @@
         .title-bar .title {
             font-size: 14px;
             font-weight: 600;
-            color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            color: #4A4238;
+        }
+
+        [data-theme="dark"] .title-bar .title {
+            color: #E0E0E8;
         }
 
         .title-bar .window-controls {
+            position: absolute;
+            right: 6px;
+            top: 0;
             display: flex;
             -webkit-app-region: no-drag;
         }
@@ -323,6 +328,8 @@
             document.getElementById('task-time-full').value = isoToLocalInput(task.remindTime);
             document.getElementById('task-cycle-full').value = task.cycle || 'none';
             setPriority(task.priority || 'C');
+            updateSaveButton(); // re-enable save button (prefill doesn't fire 'input')
+            prevTimeVal = document.getElementById('task-time-full').value; // avoid resetting time to 00:00 on first edit
         }
 
         function isoToLocalInput(iso) {

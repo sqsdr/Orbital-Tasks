@@ -726,6 +726,16 @@
         const onMouseDown = (e) => {
             isDragging = true;
             hasMoved = false;
+            if (expandTimeout) { clearTimeout(expandTimeout); expandTimeout = null; }
+            if (shrinkTimeout) { clearTimeout(shrinkTimeout); shrinkTimeout = null; }
+            // Collapse the panel immediately on drag start so it never appears
+            // "widened" while being dragged (open panel -> hold -> drag case).
+            if (isExpanded) {
+                isExpanded = false;
+                wrapper.classList.remove('expanded');
+                robotContainer.classList.remove('rotated', 'smiling');
+                if (window.taskAPI) window.taskAPI.shrinkFloatingBall();
+            }
             robot.classList.remove('floating');
             const sc = getScreenCoords(e);
             startScreenX = sc.x;
@@ -809,6 +819,8 @@
             if (shrinkTimeout) { clearTimeout(shrinkTimeout); shrinkTimeout = null; }
             if (!isExpanded) {
                 expandTimeout = setTimeout(() => {
+                    expandTimeout = null;
+                    if (isDragging) return; // never resize mid-drag (avoids Windows misinterpreting drag as resize → panel widens)
                     if (window.taskAPI) {
                         isExpanded = true;
                         wrapper.classList.add('expanded');
@@ -817,7 +829,6 @@
                         window.taskAPI.expandFloatingBall();
                         loadTaskPreview();
                     }
-                    expandTimeout = null;
                 }, 600);
             }
         });
@@ -826,6 +837,8 @@
             if (expandTimeout) { clearTimeout(expandTimeout); expandTimeout = null; }
             if (isExpanded) {
                 shrinkTimeout = setTimeout(() => {
+                    shrinkTimeout = null;
+                    if (isDragging) return; // keep panel state frozen while dragging
                     if (window.taskAPI) {
                         isExpanded = false;
                         wrapper.classList.remove('expanded');
@@ -833,7 +846,6 @@
                         robotContainer.classList.remove('smiling');
                         window.taskAPI.shrinkFloatingBall();
                     }
-                    shrinkTimeout = null;
                 }, 300);
             }
         });
